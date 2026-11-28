@@ -566,10 +566,35 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
   }
 
   private subscribeOnPricingChanges(): void {
-    merge(
-      this.orderItems.valueChanges,
-      this.saleType!.valueChanges.pipe(distinctUntilChanged()),
-    )
+    // The item list (added/removed/changed variant), quantities and sale type recalculate the price fields.
+    // The custom-tailoring flag changes the discounts, so it only refreshes the pricing breakdown: a price the
+    // manager corrected by hand is never overwritten by it (nor by editing a comment, which triggers nothing).
+    // Both kinds go through one request stream, so a quick price change followed by a flag toggle still
+    // updates the price fields (the pending flag survives the debounce and the cancelled request).
+    let lastPriceKey = this.buildPricingTriggerKey();
+    let lastCustomKey = this.buildCustomTailoringKey();
+    let pendingCostUpdate = false;
+
+    const itemsChanged$ = this.orderItems.valueChanges.pipe(
+      filter(() => {
+        const priceKey = this.buildPricingTriggerKey();
+        const customKey = this.buildCustomTailoringKey();
+        const priceChanged = priceKey !== lastPriceKey;
+        const customChanged = customKey !== lastCustomKey;
+        lastPriceKey = priceKey;
+        lastCustomKey = customKey;
+
+        if (priceChanged) pendingCostUpdate = true;
+        return priceChanged || customChanged;
+      }),
+    );
+
+    const saleTypeChanged$ = this.saleType!.valueChanges.pipe(
+      distinctUntilChanged(),
+      tap(() => (pendingCostUpdate = true)),
+    );
+
+    merge(itemsChanged$, saleTypeChanged$)
       .pipe(
         takeUntil(this._destroy$),
         debounceTime(150),
@@ -577,7 +602,10 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
       )
       .subscribe((result) => {
         this.pricingResult = result;
-        this.applyPricingResultToForm();
+        if (pendingCostUpdate) {
+          pendingCostUpdate = false;
+          this.applyPricingResultToForm();
+        }
       });
 
     this.isPrepayment!.valueChanges.pipe(
@@ -585,8 +613,30 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
       distinctUntilChanged(),
     ).subscribe((v: boolean) => {
       this.applyPrepaymentValidators(v);
-      this.applyPricingResultToForm();
+      // Derived from the current cost (possibly corrected by hand), which itself stays untouched
+      if (v) {
+        this.applyAfterpaymentFromCost(Number(this.cost?.value ?? 0));
+      }
     });
+  }
+
+  private buildPricingTriggerKey(): string {
+    return (this.orderItems.controls as FormGroup[])
+      .map((c) => `${c.get('productVariantId')?.value}:${c.get('quantity')?.value}`)
+      .join('|');
+  }
+
+  private buildCustomTailoringKey(): string {
+    return (this.orderItems.controls as FormGroup[])
+      .map((c) => (c.get('isCustomTailoring')?.value ? '1' : '0'))
+      .join('');
+  }
+
+  private applyAfterpaymentFromCost(cost: number): void {
+    const v = Math.max(cost - this.PREPAYMENT_AMOUNT, 0);
+
+    this.afterpaymentOnGoodsCost?.setValue(v, { emitEvent: false });
+    this.afterpaymentOnGoodsCost?.markAsPristine();
   }
 
   private requestPricingPreview() {
@@ -634,10 +684,7 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
     this.cost?.markAsPristine();
 
     if (this.isPrepayment?.value === true) {
-      const v = Math.max(finalTotal - this.PREPAYMENT_AMOUNT, 0);
-
-      this.afterpaymentOnGoodsCost?.setValue(v, { emitEvent: false });
-      this.afterpaymentOnGoodsCost?.markAsPristine();
+      this.applyAfterpaymentFromCost(finalTotal);
     }
   }
 

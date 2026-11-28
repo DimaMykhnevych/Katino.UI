@@ -165,7 +165,26 @@ export class SewingQueueComponent implements OnInit, OnDestroy {
       return `return:${row.orderItemId ?? row.productVariantId}`;
     }
 
+    // Regular rows with a comment are not merged on the backend, so they keep their own orderItemId
+    // and must not share the `pv:` key (and form control) with the merged row of the same variant.
+    if (this.isCommentedItem(row)) {
+      return `item:${row.orderItemId}`;
+    }
+
     return `pv:${row.productVariantId}`;
+  }
+
+  // A regular (non-custom, non-return) row that still carries its orderItemId: the backend keeps such
+  // rows separate because of their comment, and the sewn quantity goes to that exact order item.
+  public isCommentedItem(row: SewingQueueItem): boolean {
+    return !row.isCustomTailoring && !row.isIncomingReturn && !!row.orderItemId;
+  }
+
+  // Rows tied to one specific order item: sewn quantity is capped by quantityToProduce.
+  public isOrderSpecific(row: SewingQueueItem): boolean {
+    return (
+      row.isCustomTailoring || row.isIncomingReturn || this.isCommentedItem(row)
+    );
   }
 
   public getActualControl(row: SewingQueueItem): FormControl {
@@ -207,10 +226,8 @@ export class SewingQueueComponent implements OnInit, OnDestroy {
     const reportItems: SubmitSewedReport[] = filledRows.map((row) => ({
       productVariantId: row.productVariantId,
       actualSewedQuantity: Number(this.getActualControl(row)?.value ?? 0),
-      orderItemId:
-        row.isCustomTailoring || row.isIncomingReturn
-          ? row.orderItemId
-          : undefined,
+      orderItemId: this.isOrderSpecific(row) ? row.orderItemId : undefined,
+      isCommentedItem: this.isCommentedItem(row),
     }));
 
     const req: SubmitSewedReportCommand = {
@@ -389,10 +406,9 @@ export class SewingQueueComponent implements OnInit, OnDestroy {
     for (const it of items) {
       const key = this.getRowKey(it);
 
-      const maxValidators =
-        it.isCustomTailoring || it.isIncomingReturn
-          ? [Validators.max(it.quantityToProduce)]
-          : [];
+      const maxValidators = this.isOrderSpecific(it)
+        ? [Validators.max(it.quantityToProduce)]
+        : [];
 
       this.actualForms.set(
         key,
@@ -418,10 +434,7 @@ export class SewingQueueComponent implements OnInit, OnDestroy {
     const actual = Number(ctrl.value ?? 0);
     if (actual <= 0) return false;
 
-    if (
-      (row.isCustomTailoring || row.isIncomingReturn) &&
-      actual > row.quantityToProduce
-    ) {
+    if (this.isOrderSpecific(row) && actual > row.quantityToProduce) {
       return false;
     }
 

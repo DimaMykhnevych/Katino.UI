@@ -313,11 +313,7 @@
                 class="actual-input"
                 [formControl]="getActualControl(row)"
                 min="1"
-                [attr.max]="
-                  row.isCustomTailoring || row.isIncomingReturn
-                    ? row.quantityToProduce
-                    : null
-                "
+                [attr.max]="isOrderSpecific(row) ? row.quantityToProduce : null"
                 [class.invalid]="
                   getActualControl(row).invalid && getActualControl(row).touched
                 "
