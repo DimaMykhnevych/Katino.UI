@@ -812,7 +812,8 @@
       "sewingReport": "Звіт про пошиття",
       "orderRejection": "Відхилення замовлення",
       "stockRedistribution": "Перерозподіл залишків",
-      "systemNotifications": "Системні сповіщення"
+      "systemNotifications": "Системні сповіщення",
+      "dailySalesReport": "Звіт про продажі за день"
     },
     "toastr": {
       "validateError": "Помилка перевірки токена",

@@ -3,4 +3,5 @@ export enum TelegramNotificationTypeDto {
   orderRejection = 1,
   stockRedistribution = 2,
   systemNotifications = 3,
+  dailySalesReport = 4,
 }

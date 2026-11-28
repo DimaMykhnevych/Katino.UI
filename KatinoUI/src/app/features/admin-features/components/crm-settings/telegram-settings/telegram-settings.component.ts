@@ -34,6 +34,7 @@ export class TelegramSettingsComponent implements OnInit, OnDestroy {
     TelegramNotificationTypeDto.orderRejection,
     // TelegramNotificationTypeDto.stockRedistribution,
     TelegramNotificationTypeDto.systemNotifications,
+    TelegramNotificationTypeDto.dailySalesReport,
   ];
   public readonly notificationTypeTranslationKeys: Record<
     TelegramNotificationTypeDto,
@@ -47,6 +48,8 @@ export class TelegramSettingsComponent implements OnInit, OnDestroy {
       'telegram.notificationType.stockRedistribution',
     [TelegramNotificationTypeDto.systemNotifications]:
       'telegram.notificationType.systemNotifications',
+    [TelegramNotificationTypeDto.dailySalesReport]:
+      'telegram.notificationType.dailySalesReport',
   };
 
   private _destroy$ = new Subject<void>();

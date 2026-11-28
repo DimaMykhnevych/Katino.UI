@@ -812,7 +812,8 @@
       "sewingReport": "Sewing report",
       "orderRejection": "Order rejection",
       "stockRedistribution": "Stock redistribution",
-      "systemNotifications": "System notifications"
+      "systemNotifications": "System notifications",
+      "dailySalesReport": "Daily sales report"
     },
     "toastr": {
       "validateError": "Token validation error",
