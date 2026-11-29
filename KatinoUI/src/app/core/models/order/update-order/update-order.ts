@@ -16,6 +16,8 @@ export interface UpdateOrder {
   paymentMethod: PaymentMethod;
   saleType: SaleType;
   sendUntilDate: Date;
+  // Null keeps the stored creation date
+  creationDateTime: Date | null;
   weight: number;
   deliveryType: DeliveryType;
   seatsAmount: number;

@@ -117,6 +117,8 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
     this.data = data;
   }
 
+  public readonly maxCreationDate = new Date();
+
   public ngOnInit(): void {
     this.initialCustomTags = (this.data?.order?.tags ?? []).filter(
       (t) => t.type === OrderTagType.custom,
@@ -256,7 +258,7 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
         }),
         catchError((err: HttpErrorResponse) => {
           this._toastr.error(
-            this.npErrorMessage(err?.error?.error) ??
+            this.errorCodeMessage(err?.error?.error) ??
               this._t('common.somethingWentWrong'),
           );
           return EMPTY;
@@ -271,7 +273,7 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
           : res?.orderUpdatedSuccessfully;
         if (!orderOk) {
           this._toastr.error(
-            this.npErrorMessage(res?.error) ??
+            this.errorCodeMessage(res?.error) ??
               this._t('orders.toastr.saveFailed'),
           );
           return;
@@ -287,6 +289,14 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
 
         this._dialogRef.close(true);
       });
+  }
+
+  // Maps a known error code from the backend to a message, null for any other error
+  private errorCodeMessage(code: string | undefined): string | null {
+    if (code === 'orderCreationDateInFuture') {
+      return this._t('orders.toastr.creationDateInFuture');
+    }
+    return this.npErrorMessage(code);
   }
 
   // Maps an NP API key related error code from the backend to a message, null for any other error
@@ -433,6 +443,7 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
       saleType: existingOrder.saleType,
 
       sendUntilDate: this.asLocalNoon(this.form.value.sendUntilDate),
+      creationDateTime: this.resolveUpdatedCreationDateTime(),
       weight: Number(this.seatGroup.get('weight')?.value ?? 2),
       deliveryType: dt,
       seatsAmount: 1,
@@ -810,6 +821,10 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
 
     if (!this.data?.isAdding) {
       this.deliveryType?.disable({ emitEvent: false });
+    }
+
+    // The backend ignores a creation date change for site orders
+    if (!this.data?.isAdding && this.isFromSiteOrder) {
       this.creationDateTime?.disable({ emitEvent: false });
     }
 
@@ -982,6 +997,38 @@ export class AddEditOrderDialogComponent implements OnInit, OnDestroy {
     const now = new Date();
     result.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
     return result;
+  }
+
+  // Null unless a different day was picked, so an untouched date never moves the order (or its revenue).
+  // The new day keeps the original time of day, capped at now so it can't land in the future.
+  private resolveUpdatedCreationDateTime(): Date | null {
+    const control = this.creationDateTime;
+    const originalValue = this.data?.order?.creationDateTime;
+    if (!control || control.disabled || !control.value || !originalValue) {
+      return null;
+    }
+
+    const original = new Date(originalValue);
+    const picked = new Date(control.value);
+    if (picked.toDateString() === original.toDateString()) {
+      return null;
+    }
+
+    const result = new Date(picked);
+    result.setHours(
+      original.getHours(),
+      original.getMinutes(),
+      original.getSeconds(),
+      0,
+    );
+    const now = new Date();
+    return result > now ? now : result;
+  }
+
+  private get isFromSiteOrder(): boolean {
+    return (this.data?.order?.tags ?? []).some(
+      (t) => t.type === OrderTagType.fromSite,
+    );
   }
 
   get deliveryType() {

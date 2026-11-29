@@ -589,6 +589,7 @@
       "scanSheetNoNewDocuments": "No new TTNs, no scan sheet was created. Showing today's scan sheets.",
       "scanSheetNoPackedOrders": "There are no packed orders for a scan sheet.",
       "scanSheetsLoadFailed": "Failed to get scan sheets.",
+      "creationDateInFuture": "The creation date can't be in the future.",
       "npErrors": {
         "npApiKeyNotSelected": "No sender (Nova Post API key) is selected in CRM settings.",
         "npSenderNotSelected": "No sender contact person is selected for the chosen API key. Ask an admin to select one."
